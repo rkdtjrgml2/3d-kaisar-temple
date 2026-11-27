@@ -1588,6 +1588,7 @@ body:not(.touch) #gAtk{right:max(18px,env(safe-area-inset-right,0px));bottom:cal
  return{tick,worldify,attack,get blocked(){return G.dead||G.lock>0},state:ST,G,fauna,sens}
 })();
 
+window.GAME=GAME;/* 늦게 들어온 접속자도 주인공 모델로 */
 function loop(){let dt=Math.min(clk.getDelta(),.05);if(window.__fixDt){dt=window.__fixDt;window.__ft=(window.__ft||0)+dt}const t=window.__fixDt?window.__ft:clk.elapsedTime;
  /* 이동 */
  let f=0,s=0;if(keys.KeyW||keys.ArrowUp)f+=1;if(keys.KeyS||keys.ArrowDown)f-=1;if(keys.KeyA||keys.ArrowLeft)s-=1;if(keys.KeyD||keys.ArrowRight)s+=1;
