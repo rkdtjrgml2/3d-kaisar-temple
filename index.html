@@ -117,6 +117,15 @@ body #gPrompt{font-size:18px;min-height:54px;padding:12px 22px}
 #chatIn{font-size:16px}
 #flagPick{width:calc(100% - 16px);right:8px}
 }
+#card img:not(.logo){cursor:zoom-in}
+.zwrap{position:relative}.zwrap .zi{position:absolute;right:8px;bottom:8px;width:40px;height:40px;border-radius:50%;background:rgba(0,0,0,.6);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;pointer-events:none}
+#zoomV{position:fixed;inset:0;z-index:30;background:rgba(6,5,4,.96);touch-action:none;overflow:hidden;display:flex;align-items:center;justify-content:center}#zoomV[hidden]{display:none}
+#zoomV img{max-width:100%;max-height:100%;object-fit:contain;transform-origin:0 0;position:absolute;left:0;top:0;will-change:transform;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+#zoomV .zb{position:absolute;z-index:2;width:52px;height:52px;border-radius:50%;background:rgba(21,17,13,.85);border:1px solid var(--line);color:var(--ink);font-size:26px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#zoomV .zx{top:calc(12px + env(safe-area-inset-top,0px));right:max(12px,env(safe-area-inset-right,0px))}
+#zoomV .zr{top:calc(12px + env(safe-area-inset-top,0px));right:calc(76px + env(safe-area-inset-right,0px))}
+#zoomV .zh{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);color:rgba(245,238,227,.75);font-size:14px;white-space:nowrap;pointer-events:none}
+html,body{touch-action:pan-x pan-y}
 </style>
 
 <canvas id="c" tabindex="0" aria-label="KAISAR 신전"></canvas>
@@ -1693,6 +1702,45 @@ function loop(){adaptQ();let dt=Math.min(clk.getDelta(),.05);if(window.__fixDt){
  GAME.tick(dt,t);R.render(S,cam);if(!window.__manual)requestAnimationFrame(loop)}
 window.__dbg={frame:()=>loop(),scene:S,P,get cam(){return cam},setView(y,p,d){camYaw=y;camPitch=p;camDist=d},skip:skipIntro};
 loop();
+</script>
+<script>
+/* 그림 크게 보기. 석희 11/28 12시 25분. 팝업 그림을 누르면 전체화면, 그 안에서만 두 손가락 확대, 두 번 탭 확대, 페이지 자체 확대는 막음 */
+(()=>{const HINT={ko:"두 손가락으로 확대, 두 번 탭하면 확대",en:"Pinch or double tap to zoom",ja:"2本指またはダブルタップで拡大",zh:"双指或双击放大",es:"Pellizca o toca dos veces para ampliar",hi:"ज़ूम के लिए दो उंगलियों से फैलाएँ या दो बार टैप करें",ar:"كبّر بإصبعين أو بالنقر مرتين"};
+const v=document.createElement("div");v.id="zoomV";v.hidden=true;v.setAttribute("role","dialog");
+const im=document.createElement("img");im.alt="";const x=document.createElement("button");x.className="zb zx";x.textContent="×";x.setAttribute("aria-label","close");
+const r=document.createElement("button");r.className="zb zr";r.setAttribute("aria-label","rotate");r.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg>';
+const h=document.createElement("div");h.className="zh";v.append(im,r,x,h);document.body.append(v);
+let S=1,TX=0,TY=0,rot=0,base={w:0,h:0},ptrs=new Map(),g=null,lastTap=0,moved=false;
+const W=()=>v.clientWidth,H=()=>v.clientHeight;
+function fit(){const nw=im.naturalWidth||1,nh=im.naturalHeight||1;const rw=rot%180?nh:nw,rh=rot%180?nw:nh;const k=Math.min(W()/rw,H()/rh);base={w:nw*k,h:nh*k};im.style.width=base.w+"px";im.style.height=base.h+"px";im.style.maxWidth="none";im.style.maxHeight="none";S=1;TX=(W()-base.w)/2;TY=(H()-base.h)/2;apply()}
+function clamp(){const bw=(rot%180?base.h:base.w)*S,bh=(rot%180?base.w:base.h)*S;const cx=TX+base.w*S/2,cy=TY+base.h*S/2;let ncx=cx,ncy=cy;
+ if(bw<=W())ncx=W()/2;else ncx=Math.min(bw/2,Math.max(W()-bw/2,cx));if(bh<=H())ncy=H()/2;else ncy=Math.min(bh/2,Math.max(H()-bh/2,cy));TX+=ncx-cx;TY+=ncy-cy}
+function apply(){clamp();im.style.transform=`translate(${TX}px,${TY}px) scale(${S})`+(rot?` translate(${base.w/2}px,${base.h/2}px) rotate(${rot}deg) translate(${-base.w/2}px,${-base.h/2}px)`:"")}
+function zoomAt(px,py,ns){ns=Math.max(1,Math.min(6,ns));TX=px-(px-TX)*ns/S;TY=py-(py-TY)*ns/S;S=ns;apply()}
+function open(src,alt){im.src=src;im.alt=alt||"";rot=0;h.textContent=HINT[(typeof LANG!=="undefined"?LANG:"ko")]||HINT.en;v.hidden=false;if(im.complete)fit();else im.onload=fit;try{history.pushState({zv:1},"")}catch(e){}}
+function close(fromPop){if(v.hidden)return;v.hidden=true;ptrs.clear();if(!fromPop&&history.state&&history.state.zv)try{history.back()}catch(e){}}
+window.addEventListener("popstate",()=>close(true));
+x.onclick=e=>{e.stopPropagation();close()};r.onclick=e=>{e.stopPropagation();rot=(rot+90)%360;fit()};
+addEventListener("resize",()=>{if(!v.hidden)fit()});addEventListener("keydown",e=>{if(e.key==="Escape"&&!v.hidden){e.stopPropagation();close()}},true);
+v.addEventListener("pointerdown",e=>{if(e.target.closest(".zb"))return;v.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;
+ if(ptrs.size===2){const [a,b]=[...ptrs.values()];g={d:Math.hypot(a.x-b.x,a.y-b.y),s:S,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,tx:TX,ty:TY}}else g={px:e.clientX,py:e.clientY,tx:TX,ty:TY}});
+v.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(ptrs.size>=2&&g&&g.d){const [a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),cx=(a.x+b.x)/2,cy=(a.y+b.y)/2;const ns=Math.max(1,Math.min(6,g.s*d/g.d));TX=cx-(g.cx-g.tx)*ns/g.s;TY=cy-(g.cy-g.ty)*ns/g.s;S=ns;moved=true;apply()}
+ else if(ptrs.size===1&&g&&g.px!=null){const dx=e.clientX-g.px,dy=e.clientY-g.py;if(Math.abs(dx)+Math.abs(dy)>6)moved=true;if(S>1){TX=g.tx+dx;TY=g.ty+dy;apply()}}});
+function up(e){if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);
+ if(ptrs.size===1){const [a]=[...ptrs.values()];g={px:a.x,py:a.y,tx:TX,ty:TY};return}
+ if(ptrs.size===0){if(!moved){const now=Date.now();if(now-lastTap<300){zoomAt(e.clientX,e.clientY,S>1.2?1:2.5);lastTap=0}else{lastTap=now;const onImg=e.target===im;setTimeout(()=>{if(lastTap===now&&!onImg&&S===1)close()},310)}}g=null}}
+v.addEventListener("pointerup",up);v.addEventListener("pointercancel",up);
+v.addEventListener("wheel",e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,S*Math.exp(-e.deltaY*.002))},{passive:false});
+const card=document.getElementById("card");
+card.addEventListener("click",e=>{const t=e.target.closest("img");if(!t||t.classList.contains("logo")||!t.src)return;e.preventDefault();open(t.src,t.alt)});
+new MutationObserver(()=>{card.querySelectorAll("img:not(.logo)").forEach(i=>{if(i.parentNode.classList.contains("zwrap"))return;const w=document.createElement("div");w.className="zwrap";i.replaceWith(w);w.append(i);const z=document.createElement("span");z.className="zi";z.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f5eee3" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4M11 8v6M8 11h6"/></svg>';w.append(z)})}).observe(card,{childList:true});
+/* 페이지 자체 확대 막기 (iOS는 user-scalable=no를 무시하므로) */
+document.addEventListener("gesturestart",e=>e.preventDefault(),{passive:false});document.addEventListener("gesturechange",e=>e.preventDefault(),{passive:false});
+document.addEventListener("touchmove",e=>{if(e.touches.length>1&&!v.contains(e.target))e.preventDefault()},{passive:false});
+let lt=0;document.addEventListener("touchend",e=>{const n=Date.now();if(n-lt<300&&!v.contains(e.target)&&!e.target.closest("input,textarea,button,a"))e.preventDefault();lt=n},{passive:false});
+window.__zoomV={open,close,get s(){return S}};
+})();
 </script>
 
 </html>
