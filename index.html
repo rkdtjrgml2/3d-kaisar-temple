@@ -1146,8 +1146,55 @@ cv.addEventListener("pointerup",endPtr);cv.addEventListener("pointercancel",endP
 cv.addEventListener("wheel",e=>{e.preventDefault();camDist=Math.max(1.6,Math.min(30,camDist*(1+Math.sign(e.deltaY)*.1)))},{passive:false});
 const ray=new THREE.Raycaster(),v2=new THREE.Vector2();
 function pick(cx,cy){v2.set(cx/innerWidth*2-1,-(cy/innerHeight)*2+1);ray.setFromCamera(v2,cam);const h=ray.intersectObjects(pickables,false)[0];if(!h||h.distance>60){hideAll();return}const u=h.object.userData;
- if(u.type==="frame")showFrame(FR[u.i]);else if(u.type==="cert")showCert(CERTS[u.i]);else if(u.type==="case")showCase();else if(u.type==="xbanner")showBanner();else if(u.type==="npc")showNpc(NPCS[u.i])}
+ if(u.type==="frame")showFrame(FR[u.i]);else if(u.type==="cert")showCert(CERTS[u.i]);else if(u.type==="case")showCase();else if(u.type==="xbanner")showBanner();else if(u.type==="npc")showNpc(NPCS[u.i]);else if(u.type==="stall")showStall(STALLS[u.i])}
 
+/* ---------- 시장 광장 가판대. 석희 11/30 0시 26분 가판대에서 모집. 한국어는 프로슈머X 링커, 그 외 언어는 해외 파트너 모집 ---------- */
+const STALLS=[];
+const STX={sign:{ko:"링커 모집",en:"PARTNERS WANTED",ja:"パートナー募集",zh:"招募合作伙伴",es:"BUSCAMOS SOCIOS",hi:"पार्टनर चाहिए",ar:"نبحث عن شركاء"},
+ fruit:{ko:"과일",en:"FRUIT",ja:"果物",zh:"水果",es:"FRUTA",hi:"फल",ar:"فاكهة"},
+ pot:{ko:"항아리",en:"POTTERY",ja:"壺",zh:"陶器",es:"CERÁMICA",hi:"मिट्टी के बर्तन",ar:"فخار"}};
+const RECRUIT={
+ ko:{k:"KAISAR 파트너 프로그램",t:"프로슈머X 링커 모집",b:["내 링크로 KAISAR를 알리고, 그 링크로 팔리면 판매금액의 25%를 정산받는 KAISAR 공식 파트너 프로그램입니다.","가입비도 재고도 필요 없습니다. 배송과 고객 응대는 회사가 합니다."],go:"프로슈머X에서 자세히 보기",u:"https://theprosumerx.com/?utm_source=kaisar_temple&utm_medium=stall"},
+ en:{k:"KAISAR PARTNERS",t:"Become a KAISAR partner",b:["Share KAISAR with your audience and earn a commission on every sale made through your link.","Creators and shops from any country are welcome."],go:"Apply as a partner"},
+ ja:{k:"KAISAR PARTNERS",t:"KAISARパートナー募集",b:["あなたのリンクからKAISARを紹介し、売れるたびに報酬を受け取れるパートナープログラムです。","クリエイター、ショップ、販売代理店など、世界中どこからでも歓迎します。"],go:"パートナーに応募する"},
+ zh:{k:"KAISAR PARTNERS",t:"成为 KAISAR 合作伙伴",b:["通过你的专属链接推荐 KAISAR，每成交一笔即可获得佣金。","欢迎全球各地的创作者、店铺和经销商加入。"],go:"申请成为合作伙伴"},
+ es:{k:"KAISAR PARTNERS",t:"Hazte socio de KAISAR",b:["Recomienda KAISAR con tu enlace y gana una comisión por cada venta.","Creadores, tiendas y distribuidores de cualquier país son bienvenidos."],go:"Solicitar ser socio"},
+ hi:{k:"KAISAR PARTNERS",t:"KAISAR पार्टनर बनें",b:["अपने लिंक से KAISAR की सिफ़ारिश करें और हर बिक्री पर कमीशन पाएँ।","किसी भी देश के क्रिएटर, दुकानें और वितरक आमंत्रित हैं।"],go:"पार्टनर के लिए आवेदन करें"},
+ ar:{k:"KAISAR PARTNERS",t:"كن شريكًا لـ KAISAR",b:["شارك KAISAR عبر رابطك واحصل على عمولة عن كل عملية بيع.","نرحب بصناع المحتوى والمتاجر والموزعين من أي دولة."],go:"قدّم طلب الشراكة"}};
+/* 해외 파트너 신청 주소. Shopify Collabs 설치 전까지는 메일. 설치되면 신청 페이지 주소로 바꿈 */
+const PARTNER_URL="";
+function partnerHref(){return PARTNER_URL||("mailto:"+CONTACT.mail+"?subject="+encodeURIComponent("KAISAR partner application"))}
+function stallTex(get,col){const c=document.createElement("canvas");c.width=1024;c.height=220;const x=c.getContext("2d");const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;
+ const draw=()=>{x.clearRect(0,0,1024,220);x.fillStyle="#2a1a0e";x.fillRect(0,0,1024,220);x.strokeStyle=col;x.lineWidth=10;x.strokeRect(10,10,1004,200);
+  x.fillStyle="#f3d58a";x.textAlign="center";x.textBaseline="middle";let fs=110;const s=get();do{x.font="700 "+fs+"px 'Noto Serif KR','Noto Sans KR',serif";fs-=6}while(x.measureText(s).width>930&&fs>40);x.fillText(s,512,116);t.needsUpdate=true};
+ draw();redraws.push(draw);return t}
+function awningTex(a,b){const c=document.createElement("canvas");c.width=512;c.height=64;const x=c.getContext("2d");for(let i=0;i<8;i++){x.fillStyle=i%2?b:a;x.fillRect(i*64,0,64,64)}const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t}
+function stall(px,pz,ry,o){const g=new THREE.Group();g.position.set(px,0,pz);g.rotation.y=ry;S.add(g);
+ const wood=new THREE.MeshStandardMaterial({map:noiseTex("#7a5232",.18,2),roughness:.85}),cloth=new THREE.MeshStandardMaterial({color:o.cloth,roughness:.95});
+ const W=3.2,D=1.3,H=1.0,TOP=2.5;
+ const add=(m,x,y,z)=>{m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m};
+ add(new THREE.Mesh(new THREE.BoxGeometry(W,H,D),wood),0,H/2,0);
+ add(new THREE.Mesh(new THREE.BoxGeometry(W+.12,.08,D+.12),wood),0,H+.04,0);
+ add(new THREE.Mesh(new THREE.BoxGeometry(W-.2,H-.25,.02),cloth),0,H/2,D/2+.011);
+ for(const sx of[-1,1])for(const sz of[-1,1])add(new THREE.Mesh(new THREE.CylinderGeometry(.06,.07,TOP+(sz>0?0:.35),8),wood),sx*(W/2-.05),(TOP+(sz>0?0:.35))/2,sz*(D/2+.25));
+ const aw=new THREE.Mesh(new THREE.BoxGeometry(W+.5,.04,D+1.1),new THREE.MeshStandardMaterial({map:awningTex(o.aw[0],o.aw[1]),roughness:.9}));aw.rotation.x=.24;add(aw,0,TOP+.2,.05);
+ const sg=new THREE.Mesh(new THREE.PlaneGeometry(W-.2,(W-.2)*220/1024),new THREE.MeshBasicMaterial({map:stallTex(o.sign,o.edge)}));add(sg,0,TOP-.32,D/2+.32);sg.castShadow=false;
+ if(o.goods)o.goods(g,H+.08);
+ if(o.keeper){const k=senator(o.keeper);k.position.set(0,0,-D/2-.55);g.add(k);COLS.push([px+Math.sin(ry)*(-D/2-.55),pz+Math.cos(ry)*(-D/2-.55),.45])}
+ const fx=Math.cos(ry),fz=-Math.sin(ry);RECTS.push([px,pz,Math.abs(fx)*W/2+Math.abs(Math.sin(ry))*D/2+.2,Math.abs(fz)*W/2+Math.abs(Math.cos(ry))*D/2+.2]);
+ const st={x:px+Math.sin(ry)*(D/2+1.2),z:pz+Math.cos(ry)*(D/2+1.2),kind:o.kind};if(o.kind)g.traverse(m=>{if(m.isMesh){m.userData={type:"stall",i:STALLS.length};pickables.push(m)}});STALLS.push(st);return g}
+{const gold=new THREE.MeshStandardMaterial({color:0xc9a050,roughness:.3,metalness:.85}),parch=new THREE.MeshStandardMaterial({color:0xe9dcbc,roughness:.9}),red=new THREE.MeshStandardMaterial({color:0x8a1d1a,roughness:.6});
+ stall(-20.5,SL+31,Math.PI/2,{kind:"recruit",cloth:0x6b1a1a,aw:["#7a1c1c","#e8d8b0"],edge:"#c9a050",sign:()=>L(STX.sign),keeper:{toga:0x6b1a1a,skin:SKINS[1],hair:0x2a1d14},
+  goods:(g,y)=>{for(let i=0;i<5;i++){const s=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.55,10),parch);s.rotation.z=Math.PI/2;s.rotation.y=(i-2)*.25;s.position.set(-.9+i*.2,y+.07+(i%2)*.05,.1-(i%3)*.15);g.add(s)}
+   const bx=new THREE.Mesh(new THREE.BoxGeometry(.55,.34,.4),red);bx.position.set(.85,y+.17,0);g.add(bx);const lid=new THREE.Mesh(new THREE.BoxGeometry(.58,.05,.43),gold);lid.position.set(.85,y+.36,0);g.add(lid);
+   const coin=new THREE.CylinderGeometry(.07,.07,.02,14);for(let i=0;i<9;i++){const c=new THREE.Mesh(coin,gold);c.position.set(.1+(i%3)*.14,y+.01+Math.floor(i/3)*.022,.25);g.add(c)}}});
+ stall(20.5,SL+31,-Math.PI/2,{cloth:0x2f4a2a,aw:["#2f5a32","#e8d8b0"],edge:"#8fb06a",sign:()=>L(STX.fruit),keeper:{toga:0x3a5a34,skin:SKINS[3]||SKINS[0],hair:0x1a1a1a},
+  goods:(g,y)=>{const cols=[0xb22a1e,0xe2a32c,0x5b2a5e,0x7da33a];for(let b=0;b<3;b++){const bk=new THREE.Mesh(new THREE.CylinderGeometry(.42,.32,.22,16,1,true),new THREE.MeshStandardMaterial({color:0x8a6a3a,roughness:.9,side:THREE.DoubleSide}));bk.position.set(-1+b*1,y+.11,0);g.add(bk);
+   for(let i=0;i<9;i++){const f=new THREE.Mesh(new THREE.SphereGeometry(.1,10,8),new THREE.MeshStandardMaterial({color:cols[(b+i)%4],roughness:.5}));const a=i*2.4,r=.08+(i%3)*.09;f.position.set(-1+b*1+Math.cos(a)*r,y+.2+(i>5?.08:0),Math.sin(a)*r);g.add(f)}}}});
+ stall(-20.5,SL+45,Math.PI/2,{cloth:0x5a4026,aw:["#9a6a3a","#e8d8b0"],edge:"#c9a050",sign:()=>L(STX.pot),
+  goods:(g,y)=>{const pts=[];for(let i=0;i<=10;i++){const t=i/10;pts.push(new THREE.Vector2(.05+.22*Math.sin(Math.PI*Math.min(1,t*1.15))+(t>.85?.04:0),t*.7))}const ge=new THREE.LatheGeometry(pts,16),tc=new THREE.MeshStandardMaterial({color:0xa4532c,roughness:.75});for(let i=0;i<4;i++){const a=new THREE.Mesh(ge,tc);a.position.set(-1.1+i*.72,y,0);a.castShadow=true;g.add(a)}}})}
+function showStall(st){if(st.kind!=="recruit")return;const r=RECRUIT[LANG]||RECRUIT.en;const kids=[el("div","k",r.k),el("h2",null,r.t)];for(const p of r.b)kids.push(el("p",null,p));
+ const a=el("a","cta",r.go);a.href=LANG==="ko"?r.u:partnerHref();a.target="_blank";a.rel="noopener";a.onclick=()=>trackClick(LANG==="ko"?"stall_prosumerx":"stall_partner");kids.push(a);cardOpen(kids)}
 /* ---------- 카드 ---------- */
 const card=document.getElementById("card"),help=document.getElementById("help"),fp=document.getElementById("flagPick");
 function hideAll(){if(!card.hidden)dismissKey=autoKey;card.hidden=true;help.hidden=true;fp.hidden=true}
@@ -1158,10 +1205,11 @@ function autoNear(){let best=null,bd=1e9;
   /* X배너는 팝업 없이 배너 자체로 읽게. 석희 11/27 23시 15분 */
   const dp=Math.hypot(P.x,P.z-PZ);if(dp<4.5&&dp<bd){bd=dp;best="case"}
   CERTS.forEach((c,i)=>{const d=Math.hypot(P.x-c.x,P.z-(IZB+.5));if(d<6&&d<bd){bd=d;best="c"+i}})}
+ else STALLS.forEach((st,i)=>{if(st.kind!=="recruit")return;const d=Math.hypot(P.x-st.x,P.z-st.z);if(d<3.4&&d<bd){bd=d;best="s"+i}});
  if(best===autoKey)return;
  if(autoKey&&!card.hidden&&card.dataset.auto==="1")card.hidden=true;
  autoKey=best;if(dismissKey!==best)dismissKey=null;
- if(best&&best!==dismissKey){if(best==="x")showBanner();else if(best==="case")showCase();else if(best[0]==="c")showCert(CERTS[+best.slice(1)]);else showFrame(FR[+best.slice(1)]);card.dataset.auto="1"}}
+ if(best&&best!==dismissKey){if(best==="x")showBanner();else if(best[0]==="s")showStall(STALLS[+best.slice(1)]);else if(best==="case")showCase();else if(best[0]==="c")showCert(CERTS[+best.slice(1)]);else showFrame(FR[+best.slice(1)]);card.dataset.auto="1"}}
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function cardOpen(kids){card.replaceChildren();card.classList.remove("case");const c=el("button","close","×");c.setAttribute("aria-label","닫기");c.onclick=hideAll;card.append(c,...kids);card.hidden=false;card.dataset.auto="0";help.hidden=true;fp.hidden=true}
 document.getElementById("brandLogo").src=IMGS.logow_g;document.getElementById("titleLogo").src=IMGS.logow_g;
